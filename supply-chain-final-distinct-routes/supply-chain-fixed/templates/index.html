@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SupplyWatch — Disruption Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div id="toastContainer" class="toast-container"></div>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">SW</div>
+      <div><div class="logo-title">SupplyWatch</div><div class="logo-sub">Disruption Intelligence</div></div>
+    </div>
+    <div class="city-picker">
+      <div class="picker-label">Active City</div>
+      <select id="citySelect" onchange="onCityChange()">
+        {% for city in cities %}<option value="{{ city }}" {% if city == 'Chennai' %}selected{% endif %}>{{ city }}</option>{% endfor %}
+      </select>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-section="dashboard" onclick="showSection('dashboard',this)"><span class="nav-dot"></span> Dashboard</button>
+      <button class="nav-item" data-section="alerts" onclick="showSection('alerts',this)"><span class="nav-dot"></span> Alert Monitor<span class="nav-badge" id="alertBadge">0</span></button>
+      <button class="nav-item" data-section="analysis" onclick="showSection('analysis',this)"><span class="nav-dot"></span> Risk Analysis</button>
+      <button class="nav-item" data-section="ai" onclick="showSection('ai',this)"><span class="nav-dot"></span> AI Intelligence</button>
+      <button class="nav-item" data-section="charts" onclick="showSection('charts',this)"><span class="nav-dot"></span> Analytics</button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="live-dot" id="liveDot"></span><span class="live-label">Live</span>
+      <span class="sidebar-time" id="sidebarTime">--:--</span>
+      <button class="theme-btn" onclick="toggleTheme()">◑</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" onclick="toggleSidebar()">≡</button>
+      <span class="topbar-title" id="topbarTitle">Dashboard</span>
+      <div class="topbar-actions">
+        <button class="btn" onclick="refreshData()" id="refreshBtn">↺ Refresh</button>
+        <button class="btn" onclick="exportAlerts()">↓ Export CSV</button>
+      </div>
+    </header>
+    <div class="content">
+      <section class="section active" id="sec-dashboard">
+        <div class="risk-hero" id="riskHero">
+          <div class="risk-hero-left">
+            <span class="risk-badge" id="riskBadge">Loading...</span>
+            <div class="risk-city" id="riskCity">Chennai</div>
+            <div class="risk-desc" id="riskDesc">Fetching disruption data...</div>
+          </div>
+          <div class="risk-hero-right">
+            <div class="risk-score-big" id="riskScoreBig">—</div>
+            <div class="risk-score-label">Risk Score / 100</div>
+          </div>
+        </div>
+        <div class="signal-grid">
+          <div class="signal-card" id="weatherCard">
+            <div class="signal-header"><span class="signal-label">Weather</span><span class="signal-score" id="wScore">—</span></div>
+            <div class="signal-main" id="wMain">Loading...</div>
+            <div class="signal-detail" id="wDetail">—</div>
+            <div class="progress-bar"><div class="progress-fill" id="wBar" style="width:0%"></div></div>
+          </div>
+          <div class="signal-card" id="trafficCard">
+            <div class="signal-header"><span class="signal-label">Traffic & Logistics</span><span class="signal-score" id="tScore">—</span></div>
+            <div class="signal-main" id="tMain">Loading...</div>
+            <div class="signal-detail" id="tDetail">—</div>
+            <div class="progress-bar"><div class="progress-fill" id="tBar" style="width:0%"></div></div>
+          </div>
+          <div class="signal-card" id="newsCard">
+            <div class="signal-header"><span class="signal-label">News Intelligence</span><span class="signal-score" id="nScore">—</span></div>
+            <div class="signal-main" id="nMain">Loading...</div>
+            <div class="signal-detail" id="nDetail">—</div>
+            <div class="progress-bar"><div class="progress-fill" id="nBar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="action-panel" id="actionPanel">
+          <div class="action-label">→ Recommended Action</div>
+          <div class="action-text" id="actionText">Loading...</div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Risk-Aware Route Optimizer</span><span class="card-count" id="routeBadge">Recommended</span></div>
+          <div class="route-toolbar">
+            <div class="filter-group route-field" style="flex:1 1 520px">
+              <label>Start location</label>
+              <input id="routeSource" list="routeCitySuggestions" class="route-input" value="" placeholder="Enter warehouse, address, landmark, or city" onkeydown="if(event.key==='Enter') loadRouteOptimizer()">
+            </div>
+            <div class="route-btns">
+              <button class="btn" onclick="useCurrentLocationForRoute()">◎ Use my location</button>
+              <button class="btn primary" onclick="loadRouteOptimizer()" style="margin-top:18px">Find Hub Routes</button>
+            </div>
+          </div>
+          <datalist id="routeCitySuggestions">{% for city in cities %}<option value="{{ city }}">{% endfor %}</datalist>
+          <div class="route-helper">Enter the shipment origin once. The app will compare clear road routes to multiple logistics hubs across India and highlight safer alternatives with route risk zones.</div>
+          <div id="routeResolvedMeta" class="route-resolved-meta">Enter an origin to compare road routes to major logistics hubs.</div>
+          <div id="routeApproxNote" class="route-approx-note"></div>
+          <div id="routeError" class="muted" style="display:none;margin-bottom:10px"></div>
+          <div id="hubResults" class="cities-grid" style="margin-bottom:14px"></div>
+          <div class="route-layout">
+            <div class="route-map-panel">
+              <div id="routeMap" class="route-map"></div>
+              <div class="route-map-caption">The selected hub uses actual road geometry from a routing service. Blue is the recommended route. Visible lines are faster or safer alternatives to the same hub when available.</div>
+              <div id="routeSegmentSummary" class="route-segment-summary"><span class="muted">Route risk breakdown will appear here.</span></div>
+            </div>
+            <div id="routeResults" class="route-results">
+              <div class="muted">Calculating routes...</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Recent Disruption Events</span><span class="card-count" id="tableCount">—</span></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Alert</th><th>Risk</th><th>City</th><th>Source</th><th>Time</th></tr></thead>
+              <tbody id="alertsTableBody"><tr><td colspan="5" class="loading-cell">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-heading">All Cities Overview</div>
+        <div class="cities-grid" id="citiesGrid"></div>
+      </section>
+
+      <section class="section" id="sec-alerts">
+        <div class="filter-bar">
+          <div class="filter-group"><label>Risk Level</label>
+            <select id="filterRisk" onchange="filterAlerts()"><option value="">All</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select>
+          </div>
+          <div class="filter-group"><label>City</label>
+            <select id="filterCity" onchange="filterAlerts()"><option value="">All Cities</option>{% for city in cities %}<option value="{{ city }}">{{ city }}</option>{% endfor %}</select>
+          </div>
+          <div class="filter-group"><label>Source</label>
+            <select id="filterSource" onchange="filterAlerts()"><option value="">All</option><option value="Weather">Weather</option><option value="Traffic">Traffic</option><option value="News">News</option></select>
+          </div>
+          <button class="btn" onclick="clearFilters()" style="margin-top:18px">Clear</button>
+        </div>
+        <div class="alerts-count" id="alertsCount">—</div>
+        <div id="alertsContainer"></div>
+      </section>
+
+      <section class="section" id="sec-analysis">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title">Signal Breakdown</div>
+            <div class="breakdown-item"><div class="breakdown-row"><span>Weather</span><span id="bWScore" class="breakdown-score">—</span></div><div class="progress-bar"><div class="progress-fill blue" id="bWBar" style="width:0%"></div></div></div>
+            <div class="breakdown-item"><div class="breakdown-row"><span>Traffic</span><span id="bTScore" class="breakdown-score">—</span></div><div class="progress-bar"><div class="progress-fill amber" id="bTBar" style="width:0%"></div></div></div>
+            <div class="breakdown-item"><div class="breakdown-row"><span>News NLP</span><span id="bNScore" class="breakdown-score">—</span></div><div class="progress-bar"><div class="progress-fill red" id="bNBar" style="width:0%"></div></div></div>
+          </div>
+          <div class="card"><div class="card-title">NLP Keyword Detection</div><div class="keywords-wrap" id="keywordsContent"><span class="muted">Loading...</span></div></div>
+        </div>
+        <div class="card"><div class="card-title">Latest News Intelligence</div><div id="newsFeed"><span class="muted">Loading...</span></div></div>
+        <div class="card"><div class="card-title">Traffic & Route Status</div><div id="trafficDetailPanel"><span class="muted">Loading...</span></div></div>
+      </section>
+
+      <section class="section" id="sec-ai">
+        <div class="ai-panel">
+          <div class="ai-header">
+            <span class="ai-star">✦</span>
+            <span class="ai-label">AI Supply Chain Analyst</span>
+            <span class="ai-powered">Powered by Claude</span>
+          </div>
+          <div class="ai-body" id="aiAnalysis">Select a city and click "Analyze City" for AI-powered insights, or ask a question below.</div>
+          <div class="ai-input-row">
+            <input class="ai-input" id="aiInput" placeholder="Ask about risks, routes, mitigation..." onkeydown="if(event.key==='Enter')sendAiMsg()">
+            <button class="btn primary" onclick="sendAiMsg()" id="aiSendBtn">Ask →</button>
+            <button class="btn" onclick="runAiAnalysis()" id="aiAnalyzeBtn">Analyze City</button>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="muted" style="font-size:11px;margin-bottom:8px">Quick prompts</div>
+          <div class="quick-prompts">
+            <button class="btn" onclick="quickPrompt('What are the top 3 risks for this city right now?')">Top 3 risks</button>
+            <button class="btn" onclick="quickPrompt('Suggest alternate routes if main corridors are blocked')">Alternate routes</button>
+            <button class="btn" onclick="quickPrompt('What actions should logistics managers take in next 24 hours?')">24h actions</button>
+            <button class="btn" onclick="quickPrompt('Summarize as brief executive report')">Exec report</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="sec-charts">
+        <div class="card"><div class="card-title">24-Hour Risk Trend</div><div class="chart-wrap" style="height:200px"><canvas id="trendChart" role="img" aria-label="Risk trend">Risk trend.</canvas></div></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title">Signal Source Contribution</div>
+            <div class="chart-legend"><span><span class="leg-dot blue"></span>Weather</span><span><span class="leg-dot amber"></span>Traffic</span><span><span class="leg-dot red"></span>News</span></div>
+            <div class="chart-wrap" style="height:180px"><canvas id="contribChart" role="img" aria-label="Contribution">Contribution.</canvas></div>
+          </div>
+          <div class="card"><div class="card-title">All Cities Risk Score</div><div class="chart-wrap" style="height:240px"><canvas id="cityChart" role="img" aria-label="City risk">City risk.</canvas></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
